@@ -4,7 +4,7 @@ import json
 from dotenv import load_dotenv
 from google.antigravity import Agent, LocalAgentConfig
 from google.antigravity.utils.interactive import run_interactive_loop
-from policies import get_security_policies
+from context_compactor.policies import get_security_policies
 
 # Load environment variables from .env in the current workspace
 load_dotenv()
@@ -77,7 +77,7 @@ def create_tools(root_dir: str):
         Args:
             filepath: The relative or absolute path of the file to skeletonize.
         """
-        from compactor import compact_file
+        from context_compactor.compactor import compact_file
         # Resolve target path safely relative to root
         if os.path.isabs(filepath):
             target_path = os.path.abspath(os.path.realpath(filepath))
@@ -92,7 +92,7 @@ def create_tools(root_dir: str):
         Args:
             filepath: The relative or absolute path of the file to retrieve.
         """
-        from compactor import compact_file
+        from context_compactor.compactor import compact_file
         if os.path.isabs(filepath):
             target_path = os.path.abspath(os.path.realpath(filepath))
         else:

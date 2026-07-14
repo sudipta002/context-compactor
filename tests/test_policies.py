@@ -1,5 +1,5 @@
 import os
-from policies import path_traversal_predicate, infinite_loop_predicate
+from context_compactor.policies import path_traversal_predicate, infinite_loop_predicate
 
 def test_path_traversal_predicate():
     root_dir = "/Users/sudiptaghosh/Documents/VS_Code_Project/context-compactor"

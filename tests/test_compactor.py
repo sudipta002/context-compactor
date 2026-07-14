@@ -1,4 +1,4 @@
-from compactor import compact_python_code, generate_python_skeleton
+from context_compactor.compactor import compact_python_code, generate_python_skeleton
 
 def test_strip_comments_and_docstrings():
     code = (
