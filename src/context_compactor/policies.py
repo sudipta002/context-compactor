@@ -17,27 +17,41 @@ def is_safe_path(path_str: str, root_dir: str) -> bool:
         return os.path.commonpath([abs_root, abs_path]) == abs_root
     except Exception:
         return False
+def is_sensitive_file(path_str: str) -> bool:
+    """Checks if a path refers to a sensitive configuration or credential file."""
+    try:
+        basename = os.path.basename(path_str)
+        # Block env files, git credentials, ssh keys, and known configs containing tokens
+        if basename.startswith(".env") or basename in [".git-credentials", ".npmrc", ".pypirc", ".netrc"]:
+            return True
+        # Block if accessing .ssh directory or .git repository contents
+        path_parts = path_str.replace("\\", "/").split("/")
+        if ".ssh" in path_parts or ".git" in path_parts:
+            return True
+    except Exception:
+        pass
+    return False
 
 def path_traversal_predicate(args: dict, root_dir: str) -> bool:
-    """Predicate to check if any path argument is outside the root directory."""
+    """Predicate to check if any path argument is outside the root directory or accesses sensitive files."""
     for key, value in args.items():
         # Check strings
         if isinstance(value, str):
-            if any(term in key.lower() for term in ["path", "file", "dir"]):
-                if not is_safe_path(value, root_dir):
+            if any(term in key.lower() for term in ["path", "file", "dir", "src", "dest", "target", "location", "uri"]):
+                if not is_safe_path(value, root_dir) or is_sensitive_file(value):
                     return True  # Deny
         # Check lists of strings (e.g., paths=...)
         elif isinstance(value, list):
             for item in value:
-                if isinstance(item, str) and any(term in key.lower() for term in ["path", "file", "dir"]):
-                    if not is_safe_path(item, root_dir):
+                if isinstance(item, str) and any(term in key.lower() for term in ["path", "file", "dir", "src", "dest", "target", "location", "uri"]):
+                    if not is_safe_path(item, root_dir) or is_sensitive_file(item):
                         return True  # Deny
     return False
 
 def infinite_loop_predicate(args: dict, root_dir: str, max_depth: int = 10) -> bool:
     """Predicate to check directory scanning paths for loops or excessive depth."""
     for key, value in args.items():
-        if isinstance(value, str) and any(term in key.lower() for term in ["path", "dir"]):
+        if isinstance(value, str) and any(term in key.lower() for term in ["path", "dir", "location", "uri"]):
             try:
                 abs_root = os.path.abspath(os.path.realpath(root_dir))
                 if os.path.isabs(value):
@@ -45,8 +59,8 @@ def infinite_loop_predicate(args: dict, root_dir: str, max_depth: int = 10) -> b
                 else:
                     abs_path = os.path.abspath(os.path.realpath(os.path.join(abs_root, value)))
 
-                # Check for path traversal first
-                if not is_safe_path(value, root_dir):
+                # Check for path traversal and sensitive files first
+                if not is_safe_path(value, root_dir) or is_sensitive_file(value):
                     return True # Deny
 
                 # Get relative path components

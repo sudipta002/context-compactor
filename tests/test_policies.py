@@ -23,6 +23,13 @@ def test_path_traversal_predicate():
     # 5. List of paths (one bad)
     args_list = {"paths": ["indexer.py", "../../bad.py"]}
     assert path_traversal_predicate(args_list, root_dir)
+    
+    # 6. Sensitive files (blocked)
+    assert path_traversal_predicate({"filepath": ".env"}, root_dir)
+    assert path_traversal_predicate({"filepath": "subdir/.env.local"}, root_dir)
+    assert path_traversal_predicate({"filepath": ".git-credentials"}, root_dir)
+    assert path_traversal_predicate({"filepath": ".ssh/id_rsa"}, root_dir)
+    assert path_traversal_predicate({"filepath": "foo/bar/.git/config"}, root_dir)
 
 def test_infinite_loop_predicate(tmp_path):
     # Setup test workspace in temp dir

@@ -92,13 +92,12 @@ def generate_python_skeleton(code_str: str) -> str:
         return f"# Error generating skeleton: {e}\n" + clean_code_regex(code_str)
 
 def clean_code_regex(code_str: str) -> str:
-    """Fallback regex-based cleaner for stripping single-line comments."""
+    """Fallback cleaner that strips full-line comments safely without corrupting string content."""
     lines = []
     for line in code_str.splitlines():
-        # Strip inline comments (be careful with comments inside string quotes)
-        stripped = re.sub(r'#.*$', '', line).rstrip()
-        if stripped:
-            lines.append(stripped)
+        if re.match(r'^\s*#', line):
+            continue
+        lines.append(line.rstrip())
     return "\n".join(lines)
 
 def compact_file(filepath: str, skeleton_mode: bool = False) -> str:
