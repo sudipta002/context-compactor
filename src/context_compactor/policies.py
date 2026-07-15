@@ -37,15 +37,20 @@ def path_traversal_predicate(args: dict, root_dir: str) -> bool:
     for key, value in args.items():
         # Check strings
         if isinstance(value, str):
-            if any(term in key.lower() for term in ["path", "file", "dir", "src", "dest", "target", "location", "uri"]):
+            is_path_arg = any(term in key.lower() for term in ["path", "file", "dir", "src", "dest", "target", "location", "uri"])
+            has_traversal = ".." in value or os.path.isabs(value) or value.startswith("/") or value.startswith("\\")
+            if is_path_arg or has_traversal:
                 if not is_safe_path(value, root_dir) or is_sensitive_file(value):
                     return True  # Deny
         # Check lists of strings (e.g., paths=...)
         elif isinstance(value, list):
             for item in value:
-                if isinstance(item, str) and any(term in key.lower() for term in ["path", "file", "dir", "src", "dest", "target", "location", "uri"]):
-                    if not is_safe_path(item, root_dir) or is_sensitive_file(item):
-                        return True  # Deny
+                if isinstance(item, str):
+                    is_path_arg = any(term in key.lower() for term in ["path", "file", "dir", "src", "dest", "target", "location", "uri"])
+                    has_traversal = ".." in item or os.path.isabs(item) or item.startswith("/") or item.startswith("\\")
+                    if is_path_arg or has_traversal:
+                        if not is_safe_path(item, root_dir) or is_sensitive_file(item):
+                            return True  # Deny
     return False
 
 def infinite_loop_predicate(args: dict, root_dir: str, max_depth: int = 10) -> bool:

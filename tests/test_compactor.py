@@ -52,3 +52,55 @@ def test_generate_skeleton():
     assert "print('hello')" not in skeleton
     assert "docstring" not in skeleton
     assert "pass" in skeleton
+
+def test_indexer_relationships_and_layout(tmp_path):
+    # Create a temporary workspace with src layout
+    root_dir = tmp_path
+    src_dir = root_dir / "src"
+    pkg_dir = src_dir / "my_pkg"
+    pkg_dir.mkdir(parents=True)
+    
+    # Write init file
+    (pkg_dir / "__init__.py").write_text("# package")
+    
+    # Write module A (uses absolute import from package)
+    (pkg_dir / "module_a.py").write_text(
+        "from my_pkg.module_b import func_b\n"
+        "def func_a():\n"
+        "    return func_b()\n"
+    )
+    
+    # Write module B (uses relative import)
+    (pkg_dir / "module_b.py").write_text(
+        "from .module_c import func_c\n"
+        "def func_b():\n"
+        "    return func_c()\n"
+    )
+    
+    # Write module C
+    (pkg_dir / "module_c.py").write_text(
+        "def func_c():\n"
+        "    return 42\n"
+    )
+    
+    from context_compactor.indexer import CodebaseIndexer
+    indexer = CodebaseIndexer(str(root_dir))
+    indexer.build_index()
+    
+    index_data = indexer.load_index()
+    
+    # Check that paths in files use forward slashes
+    assert "src/my_pkg/module_a.py" in index_data["files"]
+    assert "src/my_pkg/module_b.py" in index_data["files"]
+    assert "src/my_pkg/module_c.py" in index_data["files"]
+    
+    # Check relationships
+    relationships = index_data["relationships"]
+    
+    # module_a.py imports module_b.py
+    assert "src/my_pkg/module_b.py" in relationships["src/my_pkg/module_a.py"]["imports"]
+    assert "src/my_pkg/module_a.py" in relationships["src/my_pkg/module_b.py"]["imported_by"]
+    
+    # module_b.py imports module_c.py (via relative import)
+    assert "src/my_pkg/module_c.py" in relationships["src/my_pkg/module_b.py"]["imports"]
+    assert "src/my_pkg/module_b.py" in relationships["src/my_pkg/module_c.py"]["imported_by"]

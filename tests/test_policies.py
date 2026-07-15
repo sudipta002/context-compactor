@@ -56,3 +56,23 @@ def test_infinite_loop_predicate(tmp_path):
     # Scanning a subdirectory containing cycle should match loop detection
     args_loop = {"DirectoryPath": "loop/cycle/loop/cycle"}
     assert infinite_loop_predicate(args_loop, root_dir)
+
+def test_path_traversal_non_path_key():
+    root_dir = "/Users/sudiptaghosh/Documents/VS_Code_Project/context-compactor"
+    # Even if key is named 'query', value containing path traversal should be denied.
+    assert path_traversal_predicate({"query": "../../etc/passwd"}, root_dir)
+    assert path_traversal_predicate({"query": "/etc/passwd"}, root_dir)
+    
+    # A regular query without traversal should be allowed.
+    assert not path_traversal_predicate({"query": "MyClass"}, root_dir)
+
+def test_check_auth_raises_value_error(monkeypatch):
+    from context_compactor.agent import check_auth
+    import pytest
+    
+    # Temporarily remove GEMINI_API_KEY from environment
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    
+    with pytest.raises(ValueError) as excinfo:
+        check_auth()
+    assert "GEMINI_API_KEY is not set" in str(excinfo.value)

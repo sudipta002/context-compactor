@@ -10,14 +10,13 @@ from context_compactor.policies import get_security_policies
 load_dotenv()
 
 def check_auth():
-    """Checks for the Gemini API key and prompts the user if missing."""
+    """Checks for the Gemini API key and raises ValueError if missing."""
     if not os.environ.get("GEMINI_API_KEY"):
-        print("=" * 70, file=sys.stderr)
-        print("WARNING: GEMINI_API_KEY is not set in the environment or .env file!", file=sys.stderr)
-        print("To query or chat with the agent, please obtain an API key from:", file=sys.stderr)
-        print("  https://aistudio.google.com/app/api-keys", file=sys.stderr)
-        print("Then add it to your environment or a .env file: GEMINI_API_KEY=your_key", file=sys.stderr)
-        print("=" * 70, file=sys.stderr)
+        raise ValueError(
+            "GEMINI_API_KEY is not set in the environment or .env file.\n"
+            "Please obtain an API key from https://aistudio.google.com/app/api-keys\n"
+            "and set it in your environment or a .env file: GEMINI_API_KEY=your_key"
+        )
 
 def create_tools(root_dir: str):
     """Creates closure-based tools configured for the specific root directory."""
@@ -116,15 +115,14 @@ def create_tools(root_dir: str):
         except Exception as e:
             return f"Error reading index: {e}"
             
-        rel_path = os.path.relpath(os.path.abspath(os.path.realpath(filepath)), abs_root)
-        rel_path_key = rel_path.replace(os.sep, "/")
+        rel_path = os.path.relpath(os.path.abspath(os.path.realpath(filepath)), abs_root).replace(os.sep, "/")
         
-        relations = index_data.get("relationships", {}).get(rel_path) or index_data.get("relationships", {}).get(rel_path_key)
+        relations = index_data.get("relationships", {}).get(rel_path)
         if not relations:
             for k, v in index_data.get("relationships", {}).items():
                 if k.endswith(rel_path) or rel_path.endswith(k):
                     relations = v
-                    rel_path_key = k
+                    rel_path = k
                     break
                     
         if not relations:
@@ -133,7 +131,7 @@ def create_tools(root_dir: str):
         imports = relations.get("imports", [])
         imported_by = relations.get("imported_by", [])
         
-        res = [f"File: {rel_path_key}"]
+        res = [f"File: {rel_path}"]
         res.append("Imports (Dependencies):")
         if imports:
             res.extend(f" - {imp}" for imp in imports)

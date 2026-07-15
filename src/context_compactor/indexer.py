@@ -25,6 +25,7 @@ class ASTVisitor(ast.NodeVisitor):
         self.imports.append({
             "module": module,
             "names": names,
+            "level": node.level,
             "line": node.lineno
         })
         self.generic_visit(node)
@@ -141,7 +142,7 @@ class CodebaseIndexer:
 
         # First pass: parse AST for python files
         for filepath in files:
-            rel_path = os.path.relpath(filepath, self.root_dir)
+            rel_path = os.path.relpath(filepath, self.root_dir).replace(os.sep, "/")
             if filepath.endswith(".py"):
                 ast_data = parse_python_file(filepath)
                 index_data["files"][rel_path] = ast_data
@@ -158,16 +159,22 @@ class CodebaseIndexer:
         module_to_file = {}
         for rel_path in index_data["files"]:
             if rel_path.endswith(".py"):
-                module_name = rel_path[:-3].replace(os.sep, ".")
+                module_name = rel_path[:-3].replace("/", ".")
                 module_to_file[module_name] = rel_path
-                # Also index packages (like package.submodule)
+                # If module is inside src or lib directory, map it without the prefix as well
                 parts = module_name.split(".")
+                if parts and parts[0] in ("src", "lib"):
+                    stripped_module_name = ".".join(parts[1:])
+                    module_to_file[stripped_module_name] = rel_path
+                # Also index packages (like package.submodule)
                 for i in range(1, len(parts)):
                     parent_module = ".".join(parts[:i])
-                    # If init file exists, it represents the module
-                    init_rel = os.path.join(*parts[:i], "__init__.py")
+                    init_rel = "/".join(parts[:i] + ["__init__.py"])
                     if init_rel in index_data["files"]:
                         module_to_file[parent_module] = init_rel
+                        if parts[0] in ("src", "lib") and i > 1:
+                            stripped_parent = ".".join(parts[1:i])
+                            module_to_file[stripped_parent] = init_rel
 
         # Initialize relationships
         for rel_path in index_data["files"]:
@@ -180,21 +187,39 @@ class CodebaseIndexer:
         for rel_path, file_info in index_data["files"].items():
             for imp in file_info.get("imports", []):
                 module = imp["module"]
-                # Resolve module to relative path if internal
+                level = imp.get("level", 0)
                 resolved_rel = None
                 
-                # Check exact module name
-                if module in module_to_file:
-                    resolved_rel = module_to_file[module]
+                if level > 0:
+                    # Resolve relative import
+                    curr_module = rel_path[:-3].replace("/", ".")
+                    curr_parts = curr_module.split(".")
+                    if level <= len(curr_parts):
+                        base_parts = curr_parts[:-level]
+                        if module:
+                            target_module = ".".join(base_parts + [module])
+                        else:
+                            target_module = ".".join(base_parts)
+                        
+                        if target_module in module_to_file:
+                            resolved_rel = module_to_file[target_module]
+                        elif target_module.startswith("src.") and target_module[4:] in module_to_file:
+                            resolved_rel = module_to_file[target_module[4:]]
+                        elif target_module.startswith("lib.") and target_module[4:] in module_to_file:
+                            resolved_rel = module_to_file[target_module[4:]]
                 else:
-                    # Check parent packages (e.g. from my_package.utils import X -> my_package.utils)
-                    # We try to find the longest matching prefix
-                    parts = module.split(".")
-                    for i in range(len(parts), 0, -1):
-                        prefix = ".".join(parts[:i])
-                        if prefix in module_to_file:
-                            resolved_rel = module_to_file[prefix]
-                            break
+                    # Resolve absolute import
+                    if module in module_to_file:
+                        resolved_rel = module_to_file[module]
+                    else:
+                        # Check parent packages (e.g. from my_package.utils import X -> my_package.utils)
+                        # We try to find the longest matching prefix
+                        parts = module.split(".")
+                        for i in range(len(parts), 0, -1):
+                            prefix = ".".join(parts[:i])
+                            if prefix in module_to_file:
+                                resolved_rel = module_to_file[prefix]
+                                break
 
                 if resolved_rel and resolved_rel != rel_path:
                     if resolved_rel not in index_data["relationships"][rel_path]["imports"]:
